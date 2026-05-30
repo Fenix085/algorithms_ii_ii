@@ -1,7 +1,12 @@
 use std::{
-    fs::File,
-    io::{BufReader, prelude::*},
-    path::Path,
+    collections::{
+        HashMap,
+    },
+    fs::File, io::{
+        BufReader,
+        prelude::*,
+    },
+    path::Path
 };
 
 struct BBSTNode{
@@ -145,6 +150,136 @@ impl BBST {
     }
 }
 
+#[derive(Debug, Default)]
+pub struct TrieNode{
+    pub children: HashMap<char, TrieNode>,
+    is_end: bool,
+}
+
+#[derive(Debug, Default)]
+pub struct Trie {
+    pub root: TrieNode,
+}
+
+impl Trie {
+    pub fn new() -> Self {
+        Trie { root: TrieNode::default() }
+    }
+    pub fn insert(&mut self, word: &str) {
+        let mut current = &mut self.root;
+        for ch in word.chars() {
+            current = current.children.entry(ch).or_default();
+        }
+        return current.is_end = true;
+    }
+
+    pub fn search(&self, word: &str) -> bool {
+        let mut current = &self.root;
+        for ch in word.chars() {
+            match current.children.get(&ch) {
+                Some(node) => current = node,
+                None => return false,
+            }
+        }
+        return current.is_end
+    }
+
+    pub fn starts_with(&self, prefix: &str) -> bool {
+        let mut current = &self.root;
+        for ch in prefix.chars() {
+            match current.children.get(&ch) {
+                Some(node) => current = node,
+                None => return false,
+            }
+        }
+        return true
+    }
+
+    pub fn build_from_words(words: &Vec<String>) -> Self {
+        let mut trie = Trie::new();
+        for word in words {
+            trie.insert(word);
+        }
+        trie
+    }
+
+    pub fn spell_check(&self, text: &Vec<String>) -> Vec<String> {
+        let mut bad_words = Vec::new();
+        for word in text {
+            if !self.search(word) {
+                bad_words.push(word.clone());
+            }
+        }
+        bad_words
+    }
+}
+
+struct HashMapDict {
+    table: Vec<Vec<String>>,
+    table_size: usize,
+    count: usize,
+}
+ 
+impl HashMapDict {
+    fn new(size: usize) -> Self {
+        HashMapDict {
+            table: vec![Vec::new(); size],
+            table_size: size,
+            count: 0,
+        }
+    }
+ 
+    fn hash(&self, word: &str) -> usize {
+        let mut h: u64 = 0;
+        for c in word.chars() {
+            h = h.wrapping_mul(31).wrapping_add(c as u64);
+        }
+        (h as usize) % self.table_size
+    }
+ 
+    fn insert(&mut self, word: String) {
+        let idx = self.hash(&word);
+        // check if already exists
+        for existing in &self.table[idx] {
+            if *existing == word {
+                return;
+            }
+        }
+        self.table[idx].push(word);
+        self.count += 1;
+    }
+ 
+    fn search(&self, query: &str) -> bool {
+        let idx = self.hash(query);
+        for existing in &self.table[idx] {
+            if existing == query {
+                return true;
+            }
+        }
+        false
+    }
+ 
+    fn build_from_words(words: &Vec<String>) -> Self {
+        // start with a table roughly 2x the expected word count
+        // to keep load factor low
+        let mut map = HashMapDict::new(words.len() * 2);
+        for word in words {
+            map.insert(word.clone());
+        }
+        map
+    }
+ 
+    fn spell_check(&self, text: &Vec<String>) -> Vec<String> {
+        let mut bad_words = Vec::new();
+        for word in text {
+            if !self.search(word) {
+                bad_words.push(word.clone());
+            }
+        }
+        bad_words
+    }
+}
+
 
 fn words_from_file(filename: impl AsRef<Path>) -> Vec<String>{
     let file = File::open(filename).expect("no such file");
@@ -185,12 +320,23 @@ fn main() {
     let words = words_from_file("./stuff/english_words.txt");
     let text = words_from_file("./stuff/text.txt");
     let bad_words = linear(&words, &text);
-    for word in bad_words {
-        println!("{word} is not in the dictionary");
-    }
+    // for word in bad_words {
+    //     println!("{word} is not in the dictionary");
+    // }
+    println!("Misspelled words (linear): {:?}", bad_words);
 
     let tree = BBST::build_from_words(&words);
     let misspelled = tree.spell_check(&text);
 
-    println!("Misspelled words: {:?}", misspelled)
+    println!("Misspelled words (BBST):   {:?}", misspelled);
+
+    let trie = Trie::build_from_words(&words);
+    let misspelled_trie = trie.spell_check(&text);
+
+    println!("Misspelled words (Trie):   {:?}", misspelled_trie);
+
+    let hash = HashMapDict::build_from_words(&words);
+    let misspelled_hash = hash.spell_check(&text);
+
+    println!("Misspelled words (Hash):   {:?}", misspelled_hash)
 }
