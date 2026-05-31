@@ -1,15 +1,13 @@
 use std::{
-    collections::{
-        HashMap,
-    },
+    collections::HashMap,
     fs::File, io::{
         BufReader,
         prelude::*,
     },
-    path::Path
+    path::Path, time::Instant
 };
 
-struct BBSTNode{
+    struct BBSTNode{
     key: String,
     left: Option<Box<BBSTNode>>,
     right: Option<Box<BBSTNode>>,
@@ -319,24 +317,107 @@ fn linear(words: &Vec<String>, text: &Vec<String>) -> Vec<String> {
 fn main() {
     let words = words_from_file("./stuff/english_words.txt");
     let text = words_from_file("./stuff/text.txt");
-    let bad_words = linear(&words, &text);
-    // for word in bad_words {
-    //     println!("{word} is not in the dictionary");
-    // }
-    println!("Misspelled words (linear): {:?}", bad_words);
+    // let bad_words = linear(&words, &text);
+    // // for word in bad_words {
+    // //     println!("{word} is not in the dictionary");
+    // // }
+    // println!("Misspelled words (linear): {:?}", bad_words);
 
+    // let tree = BBST::build_from_words(&words);
+    // let misspelled = tree.spell_check(&text);
+
+    // println!("Misspelled words (BBST):   {:?}", misspelled);
+
+    // let trie = Trie::build_from_words(&words);
+    // let misspelled_trie = trie.spell_check(&text);
+
+    // println!("Misspelled words (Trie):   {:?}", misspelled_trie);
+
+    // let hash = HashMapDict::build_from_words(&words);
+    // let misspelled_hash = hash.spell_check(&text);
+
+    // println!("Misspelled words (Hash):   {:?}", misspelled_hash)
+
+    benchmark(&words, &text);
+}
+
+fn benchmark(words: &Vec<String>, text: &Vec<String>){
+    let fractions = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
+    let repeats = 50;
+
+    println!("\n== Build Times ===");
+
+    let build_linear = 0.0_f64;
+    println!("Linear:  {:.6}s (no build step)", build_linear);
+ 
+    let start = Instant::now();
     let tree = BBST::build_from_words(&words);
-    let misspelled = tree.spell_check(&text);
-
-    println!("Misspelled words (BBST):   {:?}", misspelled);
-
+    let build_bbst = start.elapsed().as_secs_f64();
+    println!("BBST:    {:.6}s", build_bbst);
+ 
+    let start = Instant::now();
     let trie = Trie::build_from_words(&words);
-    let misspelled_trie = trie.spell_check(&text);
-
-    println!("Misspelled words (Trie):   {:?}", misspelled_trie);
-
+    let build_trie = start.elapsed().as_secs_f64();
+    println!("Trie:    {:.6}s", build_trie);
+ 
+    let start = Instant::now();
     let hash = HashMapDict::build_from_words(&words);
-    let misspelled_hash = hash.spell_check(&text);
+    let build_hash = start.elapsed().as_secs_f64();
+    println!("HashMap: {:.6}s", build_hash);
 
-    println!("Misspelled words (Hash):   {:?}", misspelled_hash)
+    println!("\n=== Spell Check Times ===");
+
+    let mut csv = std::fs::File::create("results/results_A.csv").unwrap();
+    writeln!(csv, "text_length,linear,bbst,trie,hashmap").unwrap();
+
+    for &frac in &fractions{
+        let end = (text.len() as f64 * frac) as usize;
+        let chunk: Vec<String> = text[..end].to_vec();
+        let chunk_len = chunk.len();
+
+        let mut time_linear = 0.0;
+        for _ in 0..repeats {
+            let start = Instant::now();
+            let _ = linear(&words, &chunk);
+            time_linear += start.elapsed().as_secs_f64();
+        }
+        time_linear /= repeats as f64;
+
+        let mut time_bbst = 0.0;
+        for _ in 0..repeats {
+            let start = Instant::now();
+            let _ = tree.spell_check(&chunk);
+            time_bbst += start.elapsed().as_secs_f64();
+        }
+        time_bbst /= repeats as f64;
+
+        let mut time_trie = 0.0;
+        for _ in 0..repeats {
+            let start = Instant::now();
+            let _ = trie.spell_check(&chunk);
+            time_trie += start.elapsed().as_secs_f64();
+        }
+        time_trie /= repeats as f64;
+
+        let mut time_hash = 0.0;
+        for _ in 0..repeats {
+            let start = Instant::now();
+            let _ = hash.spell_check(&chunk);
+            time_hash += start.elapsed().as_secs_f64();
+        }
+        time_hash /= repeats as f64;
+
+        println!(
+            "n={:6} | Linear: {:.6}s | BBST: {:.6}s | Trie: {:.6}s | Hash: {:.6}s",
+            chunk_len, time_linear, time_bbst, time_trie, time_hash
+        );
+
+        writeln!(
+            csv,
+            "{},{:.8},{:.8},{:.8},{:.8}",
+            chunk_len, time_linear, time_bbst, time_trie, time_hash
+        ).unwrap();
+    }
+
+    println!("Results saved");
 }
