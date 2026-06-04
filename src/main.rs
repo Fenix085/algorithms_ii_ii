@@ -1,6 +1,6 @@
 use std::{
-    collections::HashMap,
-    fs::File, io::{
+    collections::{HashMap, VecDeque},
+    fs::{self, File}, io::{
         BufReader,
         prelude::*,
     },
@@ -314,9 +314,60 @@ fn linear(words: &Vec<String>, text: &Vec<String>) -> Vec<String> {
     return bad_words
 }
 
+struct Wizard {
+    name: String,
+    row: usize,
+    col: usize,
+    speed: f64,
+}
+
+fn bfs(labyrinth: &[Vec<char>], start_r: usize, start_c: usize) -> Vec<Vec<i32>> {
+    let rows = labyrinth.len();
+    let cols = labyrinth[0].len();
+    let mut dist = vec![vec![-1i32; cols]; rows];
+    let mut queue = VecDeque::new();
+
+    dist[start_r][start_c] = 0;
+    queue.push_back((start_r,start_c));
+
+    let dirs: [(i32, i32); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+
+    while let Some((r, c)) = queue.pop_front() {
+        for(dr, dc) in &dirs {
+            let nr = r as i32 + dr;
+            let nc = c as i32 + dc;
+
+            if nr < 0 || nc < 0 {
+                continue;
+            }
+            let (nr, nc) = (nr as usize, nc as usize);
+
+            if nr < rows && nc < cols && labyrinth[nr][nc] != '#' && dist[nr][nc] == -1 {
+                dist[nr][nc] = dist[r][c] + 1;
+                queue.push_back((nr, nc));
+            }
+        }
+    }
+
+    dist
+}
+
+fn find_cell(labyrinth: &[Vec<char>], target: char) -> Option<(usize, usize)> {
+    for (r, row) in labyrinth.iter().enumerate() {
+        for (c, &ch) in row.iter().enumerate() {
+            if ch == target {
+                return Some((r, c));
+            }
+        }
+    }
+    
+    None
+}
+
 fn main() {
-    let words = words_from_file("./stuff/english_words.txt");
-    let text = words_from_file("./stuff/text.txt");
+    // ===PART A===
+    // let words = words_from_file("./stuff/english_words.txt");
+    // let text = words_from_file("./stuff/text.txt");
     // let bad_words = linear(&words, &text);
     // // for word in bad_words {
     // //     println!("{word} is not in the dictionary");
@@ -338,7 +389,72 @@ fn main() {
 
     // println!("Misspelled words (Hash):   {:?}", misspelled_hash)
 
-    benchmark(&words, &text);
+    // benchmark(&words, &text);
+
+    // ===PART B===
+    let input = fs::read_to_string("stuff/labyrinth.txt").expect("Cannot open labyrinth.txt");
+    let mut  lines = input.lines();
+
+    let mut labyrinth: Vec<Vec<char>> = Vec::new();
+    let mut remaining_lines: Vec<&str> = Vec::new();
+    let mut grid_done = false;
+
+    for line in &mut lines {
+        let trimmed = line.trim();
+        if !grid_done {
+            if !trimmed.is_empty() && !trimmed.contains('#') {
+                grid_done = true;
+                remaining_lines.push(trimmed);
+            }else if !trimmed.is_empty() {
+                labyrinth.push(trimmed.chars().collect());
+            }
+        } else {
+            remaining_lines.push(trimmed);
+        }
+    }
+
+    let rows = labyrinth.len();
+    let cols = labyrinth[0].len();
+    println!("Labyrinth: {} x {}", rows, cols);
+
+    let mut wizards: Vec<Wizard> = Vec::new();
+
+    for &wline in &remaining_lines[0..3] {
+        let parts: Vec<&str> = wline.split_whitespace().collect();
+        wizards.push(Wizard {
+            name: parts[0].to_string(),
+            row: parts[1].parse().unwrap(),
+            col: parts[2].parse().unwrap(),
+            speed: parts[3].parse().unwrap(),
+        });
+    }
+
+    let (exit_r, exit_c) = find_cell(&labyrinth, 'E').expect("No exit 'E' found in labyrinth");
+    println!("Exit at ({}, {})", exit_r, exit_c);
+
+    let dist = bfs(&labyrinth, exit_r, exit_c);
+
+    let mut best_time = f64::INFINITY;
+    let mut winner = String::from("(none)");
+
+    for w in &wizards {
+        let d = dist[w.row][w.col];
+        if d == -1 {
+            println!("{} at ({}, {}) — unreachable", w.name, w.row, w.col);
+            continue;
+        }
+        let time = d as f64 / w.speed;
+        println!(
+            "{} at ({}, {}): distance = {}, speed = {:.1}, time = {:.2} min",
+            w.name, w.row, w.col, d, w.speed, time
+        );
+        if time < best_time {
+            best_time = time;
+            winner = w.name.clone();
+        }
+    }
+
+    println!("{} exits first in {:.2} minutes", winner, best_time);
 }
 
 fn benchmark(words: &Vec<String>, text: &Vec<String>){
