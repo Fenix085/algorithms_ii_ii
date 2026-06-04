@@ -364,6 +364,67 @@ fn find_cell(labyrinth: &[Vec<char>], target: char) -> Option<(usize, usize)> {
     None
 }
 
+pub fn assign_tables<'a>(guests: &[&'a str], animosities: &[(&'a str, &'a str)]) -> Option<(Vec<&'a str>, Vec<&'a str>)> {
+    // Build an adjacency list using string slices
+    let mut graph: HashMap<&str, Vec<&str>> = HashMap::new();
+    for &guest in guests {
+        graph.insert(guest, Vec::new());
+    }
+    for &(u, v) in animosities {
+        if let Some(list) = graph.get_mut(u) { list.push(v); }
+        if let Some(list) = graph.get_mut(v) { list.push(u); }
+    }
+
+    // Map a guest to their assigned table: false for Table 1, true for Table 2
+    let mut table_assignment: HashMap<&str, bool> = HashMap::new();
+    
+    // We wrap the DFS in a loop to handle disconnected groups of guests
+    for &start_guest in guests {
+        if table_assignment.contains_key(start_guest) { 
+            continue; 
+        }
+        
+        // Stack for non-recursive DFS: stores (guest, proposed_table)
+        let mut stack = Vec::new(); 
+        stack.push((start_guest, false)); 
+        
+        while let Some((current_guest, proposed_table)) = stack.pop() {
+            // If the guest is already seated
+            if let Some(&seated_table) = table_assignment.get(current_guest) {
+                if seated_table != proposed_table {
+                    // Conflict found: graph is not bipartite, criteria cannot be met
+                    return None; 
+                }
+                continue;
+            }
+            
+            // Seat the guest
+            table_assignment.insert(current_guest, proposed_table);
+            
+            // Process their enemies
+            if let Some(enemies) = graph.get(current_guest) {
+                for &enemy in enemies {
+                    // Push the enemy to the stack, to be seated at the opposite table
+                    stack.push((enemy, !proposed_table));
+                }
+            }
+        }
+    }
+    
+    // Generate the final two tables
+    let mut table1 = Vec::new();
+    let mut table2 = Vec::new();
+    for &guest in guests {
+        if *table_assignment.get(guest).unwrap() == false {
+            table1.push(guest);
+        } else {
+            table2.push(guest);
+        }
+    }
+    
+    Some((table1, table2))
+}
+
 fn main() {
     // ===PART A===
     // let words = words_from_file("./stuff/english_words.txt");
@@ -392,69 +453,82 @@ fn main() {
     // benchmark(&words, &text);
 
     // ===PART B===
-    let input = fs::read_to_string("stuff/labyrinth.txt").expect("Cannot open labyrinth.txt");
-    let mut  lines = input.lines();
+    // let input = fs::read_to_string("stuff/labyrinth.txt").expect("Cannot open labyrinth.txt");
+    // let mut  lines = input.lines();
 
-    let mut labyrinth: Vec<Vec<char>> = Vec::new();
-    let mut remaining_lines: Vec<&str> = Vec::new();
-    let mut grid_done = false;
+    // let mut labyrinth: Vec<Vec<char>> = Vec::new();
+    // let mut remaining_lines: Vec<&str> = Vec::new();
+    // let mut grid_done = false;
 
-    for line in &mut lines {
-        let trimmed = line.trim();
-        if !grid_done {
-            if !trimmed.is_empty() && !trimmed.contains('#') {
-                grid_done = true;
-                remaining_lines.push(trimmed);
-            }else if !trimmed.is_empty() {
-                labyrinth.push(trimmed.chars().collect());
-            }
-        } else {
-            remaining_lines.push(trimmed);
-        }
-    }
+    // for line in &mut lines {
+    //     let trimmed = line.trim();
+    //     if !grid_done {
+    //         if !trimmed.is_empty() && !trimmed.contains('#') {
+    //             grid_done = true;
+    //             remaining_lines.push(trimmed);
+    //         }else if !trimmed.is_empty() {
+    //             labyrinth.push(trimmed.chars().collect());
+    //         }
+    //     } else {
+    //         remaining_lines.push(trimmed);
+    //     }
+    // }
 
-    let rows = labyrinth.len();
-    let cols = labyrinth[0].len();
-    println!("Labyrinth: {} x {}", rows, cols);
+    // let rows = labyrinth.len();
+    // let cols = labyrinth[0].len();
+    // println!("Labyrinth: {} x {}", rows, cols);
 
-    let mut wizards: Vec<Wizard> = Vec::new();
+    // let mut wizards: Vec<Wizard> = Vec::new();
 
-    for &wline in &remaining_lines[0..3] {
-        let parts: Vec<&str> = wline.split_whitespace().collect();
-        wizards.push(Wizard {
-            name: parts[0].to_string(),
-            row: parts[1].parse().unwrap(),
-            col: parts[2].parse().unwrap(),
-            speed: parts[3].parse().unwrap(),
-        });
-    }
+    // for &wline in &remaining_lines[0..3] {
+    //     let parts: Vec<&str> = wline.split_whitespace().collect();
+    //     wizards.push(Wizard {
+    //         name: parts[0].to_string(),
+    //         row: parts[1].parse().unwrap(),
+    //         col: parts[2].parse().unwrap(),
+    //         speed: parts[3].parse().unwrap(),
+    //     });
+    // }
 
-    let (exit_r, exit_c) = find_cell(&labyrinth, 'E').expect("No exit 'E' found in labyrinth");
-    println!("Exit at ({}, {})", exit_r, exit_c);
+    // let (exit_r, exit_c) = find_cell(&labyrinth, 'E').expect("No exit 'E' found in labyrinth");
+    // println!("Exit at ({}, {})", exit_r, exit_c);
 
-    let dist = bfs(&labyrinth, exit_r, exit_c);
+    // let dist = bfs(&labyrinth, exit_r, exit_c);
 
-    let mut best_time = f64::INFINITY;
-    let mut winner = String::from("(none)");
+    // let mut best_time = f64::INFINITY;
+    // let mut winner = String::from("(none)");
 
-    for w in &wizards {
-        let d = dist[w.row][w.col];
-        if d == -1 {
-            println!("{} at ({}, {}) — unreachable", w.name, w.row, w.col);
-            continue;
-        }
-        let time = d as f64 / w.speed;
-        println!(
-            "{} at ({}, {}): distance = {}, speed = {:.1}, time = {:.2} min",
-            w.name, w.row, w.col, d, w.speed, time
-        );
-        if time < best_time {
-            best_time = time;
-            winner = w.name.clone();
-        }
-    }
+    // for w in &wizards {
+    //     let d = dist[w.row][w.col];
+    //     if d == -1 {
+    //         println!("{} at ({}, {}) — unreachable", w.name, w.row, w.col);
+    //         continue;
+    //     }
+    //     let time = d as f64 / w.speed;
+    //     println!(
+    //         "{} at ({}, {}): distance = {}, speed = {:.1}, time = {:.2} min",
+    //         w.name, w.row, w.col, d, w.speed, time
+    //     );
+    //     if time < best_time {
+    //         best_time = time;
+    //         winner = w.name.clone();
+    //     }
+    // }
 
-    println!("{} exits first in {:.2} minutes", winner, best_time);
+    // println!("{} exits first in {:.2} minutes", winner, best_time);
+
+    // === PART C ===
+
+    let guests = vec!["Alice", "Bob", "Charlie", "Diana", "Eve", "Frank"];
+    let animosities = vec![
+        ("Alice", "Bob"),
+        ("Alice", "Charlie"),
+        ("Bob", "Diana"),
+        ("Charlie", "Eve"),
+        ("Diana", "Frank"),
+    ];
+    let tables = assign_tables(&guests, &animosities);
+    println!("Tables assignment: {:?}", tables);
 }
 
 fn benchmark(words: &Vec<String>, text: &Vec<String>){
