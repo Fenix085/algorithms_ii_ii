@@ -425,100 +425,98 @@ pub fn assign_tables<'a>(guests: &[&'a str], animosities: &[(&'a str, &'a str)])
     Some((table1, table2))
 }
 
-fn main() {
-    // ===PART A===
-    // let words = words_from_file("./stuff/english_words.txt");
-    // let text = words_from_file("./stuff/text.txt");
-    // let bad_words = linear(&words, &text);
-    // // for word in bad_words {
-    // //     println!("{word} is not in the dictionary");
-    // // }
-    // println!("Misspelled words (linear): {:?}", bad_words);
+fn run_part_a() {
+    println!("\n=== PART A (Me spell rite) ===");
+    let words = words_from_file("./stuff/english_words.txt");
+    let text = words_from_file("./stuff/text.txt");
+    
+    let bad_words = linear(&words, &text);
+    println!("Misspelled words (linear): {:?}", bad_words);
 
-    // let tree = BBST::build_from_words(&words);
-    // let misspelled = tree.spell_check(&text);
+    let tree = BBST::build_from_words(&words);
+    let misspelled = tree.spell_check(&text);
+    println!("Misspelled words (BBST):   {:?}", misspelled);
 
-    // println!("Misspelled words (BBST):   {:?}", misspelled);
+    let trie = Trie::build_from_words(&words);
+    let misspelled_trie = trie.spell_check(&text);
+    println!("Misspelled words (Trie):   {:?}", misspelled_trie);
 
-    // let trie = Trie::build_from_words(&words);
-    // let misspelled_trie = trie.spell_check(&text);
-
-    // println!("Misspelled words (Trie):   {:?}", misspelled_trie);
-
-    // let hash = HashMapDict::build_from_words(&words);
-    // let misspelled_hash = hash.spell_check(&text);
-
-    // println!("Misspelled words (Hash):   {:?}", misspelled_hash)
+    let hash = HashMapDict::build_from_words(&words);
+    let misspelled_hash = hash.spell_check(&text);
+    println!("Misspelled words (Hash):   {:?}", misspelled_hash);
 
     // benchmark(&words, &text);
+}
 
-    // ===PART B===
-    // let input = fs::read_to_string("stuff/labyrinth.txt").expect("Cannot open labyrinth.txt");
-    // let mut  lines = input.lines();
+fn run_part_b() {
+    println!("\n=== PART B (Triwizard Tournament) ===");
+    let input = fs::read_to_string("stuff/labyrinth.txt").expect("Cannot open labyrinth.txt");
+    let mut lines = input.lines();
 
-    // let mut labyrinth: Vec<Vec<char>> = Vec::new();
-    // let mut remaining_lines: Vec<&str> = Vec::new();
-    // let mut grid_done = false;
+    let mut labyrinth: Vec<Vec<char>> = Vec::new();
+    let mut remaining_lines: Vec<&str> = Vec::new();
+    let mut grid_done = false;
 
-    // for line in &mut lines {
-    //     let trimmed = line.trim();
-    //     if !grid_done {
-    //         if !trimmed.is_empty() && !trimmed.contains('#') {
-    //             grid_done = true;
-    //             remaining_lines.push(trimmed);
-    //         }else if !trimmed.is_empty() {
-    //             labyrinth.push(trimmed.chars().collect());
-    //         }
-    //     } else {
-    //         remaining_lines.push(trimmed);
-    //     }
-    // }
+    for line in &mut lines {
+        let trimmed = line.trim();
+        if !grid_done {
+            if !trimmed.is_empty() && !trimmed.contains('#') {
+                grid_done = true;
+                remaining_lines.push(trimmed);
+            }else if !trimmed.is_empty() {
+                labyrinth.push(trimmed.chars().collect());
+            }
+        } else {
+            remaining_lines.push(trimmed);
+        }
+    }
 
-    // let rows = labyrinth.len();
-    // let cols = labyrinth[0].len();
-    // println!("Labyrinth: {} x {}", rows, cols);
+    let rows = labyrinth.len();
+    let cols = labyrinth[0].len();
+    println!("Labyrinth: {} x {}", rows, cols);
 
-    // let mut wizards: Vec<Wizard> = Vec::new();
+    let mut wizards: Vec<Wizard> = Vec::new();
 
-    // for &wline in &remaining_lines[0..3] {
-    //     let parts: Vec<&str> = wline.split_whitespace().collect();
-    //     wizards.push(Wizard {
-    //         name: parts[0].to_string(),
-    //         row: parts[1].parse().unwrap(),
-    //         col: parts[2].parse().unwrap(),
-    //         speed: parts[3].parse().unwrap(),
-    //     });
-    // }
+    for &wline in &remaining_lines[0..3] {
+        let parts: Vec<&str> = wline.split_whitespace().collect();
+        wizards.push(Wizard {
+            name: parts[0].to_string(),
+            row: parts[1].parse().unwrap(),
+            col: parts[2].parse().unwrap(),
+            speed: parts[3].parse().unwrap(),
+        });
+    }
 
-    // let (exit_r, exit_c) = find_cell(&labyrinth, 'E').expect("No exit 'E' found in labyrinth");
-    // println!("Exit at ({}, {})", exit_r, exit_c);
+    let (exit_r, exit_c) = find_cell(&labyrinth, 'E').expect("No exit 'E' found in labyrinth");
+    println!("Exit at ({}, {})", exit_r, exit_c);
 
-    // let dist = bfs(&labyrinth, exit_r, exit_c);
+    let dist = bfs(&labyrinth, exit_r, exit_c);
 
-    // let mut best_time = f64::INFINITY;
-    // let mut winner = String::from("(none)");
+    let mut best_time = f64::INFINITY;
+    let mut winner = String::from("(none)");
 
-    // for w in &wizards {
-    //     let d = dist[w.row][w.col];
-    //     if d == -1 {
-    //         println!("{} at ({}, {}) — unreachable", w.name, w.row, w.col);
-    //         continue;
-    //     }
-    //     let time = d as f64 / w.speed;
-    //     println!(
-    //         "{} at ({}, {}): distance = {}, speed = {:.1}, time = {:.2} min",
-    //         w.name, w.row, w.col, d, w.speed, time
-    //     );
-    //     if time < best_time {
-    //         best_time = time;
-    //         winner = w.name.clone();
-    //     }
-    // }
+    for w in &wizards {
+        let d = dist[w.row][w.col];
+        if d == -1 {
+            println!("{} at ({}, {}) — unreachable", w.name, w.row, w.col);
+            continue;
+        }
+        let time = d as f64 / w.speed;
+        println!(
+            "{} at ({}, {}): distance = {}, speed = {:.1}, time = {:.2} min",
+            w.name, w.row, w.col, d, w.speed, time
+        );
+        if time < best_time {
+            best_time = time;
+            winner = w.name.clone();
+        }
+    }
 
-    // println!("{} exits first in {:.2} minutes", winner, best_time);
+    println!("{} exits first in {:.2} minutes", winner, best_time);
+}
 
-    // === PART C ===
-
+fn run_part_c() {
+    println!("\n=== PART C (Aunt's Namesday) ===");
     let guests = vec!["Alice", "Bob", "Charlie", "Diana", "Eve", "Frank"];
     let animosities = vec![
         ("Alice", "Bob"),
@@ -529,6 +527,34 @@ fn main() {
     ];
     let tables = assign_tables(&guests, &animosities);
     println!("Tables assignment: {:?}", tables);
+}
+
+fn main() {
+    loop {
+        println!("\nSelect a task to run:");
+        println!("1 - Part A (Me spell rite)");
+        println!("2 - Part B (Triwizard Tournament)");
+        println!("3 - Part C (Aunt's Namesday)");
+        println!("0 - Exit");
+        
+        print!("> ");
+        std::io::stdout().flush().unwrap();
+
+        let mut choice = String::new();
+        std::io::stdin().read_line(&mut choice).expect("Failed to read line");
+        let choice = choice.trim();
+
+        match choice {
+            "1" => run_part_a(),
+            "2" => run_part_b(),
+            "3" => run_part_c(),
+            "0" => {
+                println!("Exiting.");
+                break;
+            },
+            _ => println!("Invalid input, please try again."),
+        }
+    }
 }
 
 fn benchmark(words: &Vec<String>, text: &Vec<String>){
